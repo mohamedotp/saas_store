@@ -1,0 +1,444 @@
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Tenant {
+  id                    String                 @id @default(uuid())
+  name                  String
+  type                  String                 // "CLOTHING" | "HOME_FURNISHING"
+  status                String                 @default("ACTIVE") // "ACTIVE" | "SUSPENDED"
+  ownerId               String?
+  description           String?
+  subdomain             String?
+  phone                 String?
+  whatsapp              String?
+  email                 String?
+  address               String?
+  logoText              String?
+  logoColor             String?
+  shippingZones         Json?
+  storeSchema           Json?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  users                 User[]
+  branches              Branch[]
+  products              Product[]
+  customers             Customer[]
+  suppliers             Supplier[]
+  orders                Order[]
+  purchases             Purchase[]
+  purchaseReturns       PurchaseReturn[]
+  expenses              Expense[]
+  roles                 Role[]
+  promotions            Promotion[]
+  notifications         Notification[]
+  whatsAppConversations WhatsAppConversation[]
+  transfers             InventoryTransfer[]
+  auditLogs             AuditLog[]
+  subscription          Subscription?
+}
+
+model User {
+  id                    String                 @id @default(uuid())
+  email                 String                 @unique
+  name                  String
+  passwordHash          String
+  tenantId              String?                // Nullable for Super Admins
+  tenant                Tenant?                @relation(fields: [tenantId], references: [id])
+  roleId                String
+  role                  Role                   @relation(fields: [roleId], references: [id])
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+  sessions              CashRegisterSession[]
+  assignedWhatsAppChats WhatsAppConversation[]
+  auditLogs             AuditLog[]
+}
+
+model Role {
+  id          String       @id @default(uuid())
+  name        String       // "OWNER", "MANAGER", "CASHIER", etc.
+  tenantId    String?      // Null for platform roles, set for custom roles
+  tenant      Tenant?      @relation(fields: [tenantId], references: [id])
+  permissions Permission[]
+  users       User[]
+}
+
+model Permission {
+  id       String @id @default(uuid())
+  action   String // "CREATE", "READ", "UPDATE", "DELETE", "MANAGE"
+  resource String // "products", "sales", "inventory", "reports", etc.
+  roles    Role[]
+}
+
+model Branch {
+  id               String              @id @default(uuid())
+  name             String
+  address          String?
+  phone            String?
+  tenantId         String
+  tenant           Tenant              @relation(fields: [tenantId], references: [id])
+  registers        CashRegister[]
+  inventory        Inventory[]
+  orders           Order[]
+  expenses         Expense[]
+  sentTransfers    InventoryTransfer[] @relation("SourceBranch")
+  receivedTransfers InventoryTransfer[] @relation("TargetBranch")
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+}
+
+model Product {
+  id          String           @id @default(uuid())
+  name        String
+  description String?
+  categoryId  String?
+  brandId     String?
+  tenantId    String
+  tenant      Tenant           @relation(fields: [tenantId], references: [id])
+  category    Category?        @relation(fields: [categoryId], references: [id])
+  brand       Brand?           @relation(fields: [brandId], references: [id])
+  unit        String           @default("PIECE") // PIECE, METER, ROLL, KG, SET
+  isArchived  Boolean          @default(false)
+  variants    ProductVariant[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model ProductVariant {
+  id                 String               @id @default(uuid())
+  productId          String
+  product            Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku                String
+  barcode            String?
+  costPrice          Decimal              @db.Decimal(10, 2)
+  sellingPrice       Decimal              @db.Decimal(10, 2)
+  discountPrice      Decimal?             @db.Decimal(10, 2)
+  size               String?              // For clothing & home furnishing sizes
+  color              String?
+  material           String?
+  pattern            String?              // Clothing / Linens specific (Striped, Plain, Floral)
+  gender             String?              // Clothing specific (MALE, FEMALE, UNISEX)
+  season             String?              // Clothing specific (Summer, Winter)
+  length             Decimal?             @db.Decimal(10, 2) // Home furnishing dimensions
+  width              Decimal?             @db.Decimal(10, 2) // Home furnishing dimensions
+  weight             Decimal?             @db.Decimal(10, 2) // Home furnishing weight (kg)
+  imageUrl           String?
+  inventory          Inventory[]
+  orderItems         OrderItem[]
+  purchaseItems      PurchaseItem[]
+  purchaseReturnItems PurchaseReturnItem[]
+  transferItems      TransferItem[]
+  movements          InventoryMovement[]
+
+  @@unique([productId, sku])
+}
+
+model Category {
+  id       String    @id @default(uuid())
+  name     String
+  tenantId String
+  products Product[]
+}
+
+model Brand {
+  id       String    @id @default(uuid())
+  name     String
+  tenantId String
+  products Product[]
+}
+
+model Inventory {
+  id               String         @id @default(uuid())
+  branchId         String
+  productVariantId String
+  quantity         Decimal        @db.Decimal(10, 3)
+  reservedQuantity Decimal        @default(0) @db.Decimal(10, 3)
+  branch           Branch         @relation(fields: [branchId], references: [id])
+  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id])
+
+  @@unique([branchId, productVariantId])
+}
+
+model InventoryTransfer {
+  id             String         @id @default(uuid())
+  tenantId       String
+  sourceBranchId String
+  targetBranchId String
+  status         String         @default("REQUESTED") // "REQUESTED", "APPROVED", "IN_TRANSIT", "RECEIVED", "CANCELLED"
+  notes          String?
+  tenant         Tenant         @relation(fields: [tenantId], references: [id])
+  sourceBranch   Branch         @relation("SourceBranch", fields: [sourceBranchId], references: [id])
+  targetBranch   Branch         @relation("TargetBranch", fields: [targetBranchId], references: [id])
+  items          TransferItem[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+}
+
+model TransferItem {
+  id               String            @id @default(uuid())
+  transferId       String
+  productVariantId String
+  quantity         Decimal           @db.Decimal(10, 3)
+  transfer         InventoryTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  productVariant   ProductVariant    @relation(fields: [productVariantId], references: [id])
+}
+
+model InventoryMovement {
+  id               String         @id @default(uuid())
+  productVariantId String
+  branchId         String
+  type             String         // "PURCHASE", "SALE", "ADJUSTMENT", "TRANSFER_IN", "TRANSFER_OUT", "RETURN", "PURCHASE_RETURN", "DAMAGED"
+  quantity         Decimal        @db.Decimal(10, 3)
+  reason           String?
+  createdAt        DateTime       @default(now())
+  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id])
+}
+
+model Customer {
+  id            String   @id @default(uuid())
+  name          String
+  phone         String?
+  email         String?
+  address       String?
+  notes         String?
+  loyaltyPoints Int      @default(0)
+  storeCredit   Decimal  @default(0) @db.Decimal(10, 2)
+  tenantId      String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id])
+  orders        Order[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Supplier {
+  id              String           @id @default(uuid())
+  name            String
+  phone           String?
+  email           String?
+  address         String?
+  tenantId        String
+  tenant          Tenant           @relation(fields: [tenantId], references: [id])
+  purchases       Purchase[]
+  purchaseReturns PurchaseReturn[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+model Order {
+  id           String      @id @default(uuid())
+  invoiceNumber String     @unique
+  tenantId     String
+  branchId     String
+  customerId   String?
+  cashierId    String
+  subTotal     Decimal     @db.Decimal(10, 2)
+  discount     Decimal     @default(0) @db.Decimal(10, 2)
+  tax          Decimal     @default(0) @db.Decimal(10, 2)
+  total        Decimal     @db.Decimal(10, 2)
+  paymentMethod String     // CASH, CARD, STORE_CREDIT, SPLIT
+  paidAmount   Decimal     @db.Decimal(10, 2)
+  changeAmount Decimal     @db.Decimal(10, 2)
+  status       String      @default("COMPLETED") // COMPLETED, HELD, CANCELLED, PARTIAL_RETURN, RETURNED
+  tenant       Tenant      @relation(fields: [tenantId], references: [id])
+  branch       Branch      @relation(fields: [branchId], references: [id])
+  customer     Customer?   @relation(fields: [customerId], references: [id])
+  items        OrderItem[]
+  payments     Payment[]
+  createdAt    DateTime    @default(now())
+}
+
+model OrderItem {
+  id               String         @id @default(uuid())
+  orderId          String
+  productVariantId String
+  quantity         Decimal        @db.Decimal(10, 3)
+  returnedQuantity Decimal        @default(0) @db.Decimal(10, 3)
+  unitPrice        Decimal        @db.Decimal(10, 2)
+  totalPrice       Decimal        @db.Decimal(10, 2)
+  order            Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id])
+}
+
+model Payment {
+  id         String    @id @default(uuid())
+  orderId    String?
+  purchaseId String?
+  amount     Decimal   @db.Decimal(10, 2)
+  method     String    // CASH, CARD, STORE_CREDIT
+  status     String    @default("SUCCESS")
+  createdAt  DateTime  @default(now())
+  order      Order?    @relation(fields: [orderId], references: [id])
+  purchase   Purchase? @relation(fields: [purchaseId], references: [id])
+}
+
+model Purchase {
+  id             String           @id @default(uuid())
+  billNumber     String
+  tenantId       String
+  supplierId     String
+  subTotal       Decimal          @db.Decimal(10, 2)
+  discount       Decimal          @default(0) @db.Decimal(10, 2)
+  total          Decimal          @db.Decimal(10, 2)
+  paidAmount     Decimal          @db.Decimal(10, 2)
+  status         String           // PAID, PARTIAL, UNPAID
+  tenant         Tenant           @relation(fields: [tenantId], references: [id])
+  supplier       Supplier         @relation(fields: [supplierId], references: [id])
+  items          PurchaseItem[]
+  returns        PurchaseReturn[]
+  payments       Payment[]
+  createdAt      DateTime         @default(now())
+}
+
+model PurchaseItem {
+  id               String         @id @default(uuid())
+  purchaseId       String
+  productVariantId String
+  quantity         Decimal        @db.Decimal(10, 3)
+  costPrice        Decimal        @db.Decimal(10, 2)
+  totalPrice       Decimal        @db.Decimal(10, 2)
+  purchase         Purchase       @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id])
+}
+
+model PurchaseReturn {
+  id          String               @id @default(uuid())
+  purchaseId  String
+  tenantId    String
+  supplierId  String
+  totalAmount Decimal              @db.Decimal(10, 2)
+  reason      String?
+  purchase    Purchase             @relation(fields: [purchaseId], references: [id])
+  tenant      Tenant               @relation(fields: [tenantId], references: [id])
+  supplier    Supplier             @relation(fields: [supplierId], references: [id])
+  items       PurchaseReturnItem[]
+  createdAt   DateTime             @default(now())
+}
+
+model PurchaseReturnItem {
+  id               String         @id @default(uuid())
+  purchaseReturnId String
+  productVariantId String
+  quantity         Decimal        @db.Decimal(10, 3)
+  costPrice        Decimal        @db.Decimal(10, 2)
+  totalPrice       Decimal        @db.Decimal(10, 2)
+  purchaseReturn   PurchaseReturn @relation(fields: [purchaseReturnId], references: [id], onDelete: Cascade)
+  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id])
+}
+
+model Expense {
+  id        String   @id @default(uuid())
+  category  String   // "RENT", "SALARIES", "UTILITIES", "MARKETING", "OTHER"
+  amount    Decimal  @db.Decimal(10, 2)
+  branchId  String
+  notes     String?
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  branch    Branch   @relation(fields: [branchId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model CashRegister {
+  id       String                @id @default(uuid())
+  name     String
+  branchId String
+  branch   Branch                @relation(fields: [branchId], references: [id])
+  sessions CashRegisterSession[]
+}
+
+model CashRegisterSession {
+  id             String       @id @default(uuid())
+  registerId     String
+  userId         String
+  openedAt       DateTime     @default(now())
+  closedAt       DateTime?
+  openingBalance Decimal      @db.Decimal(10, 2)
+  closingBalance Decimal?     @db.Decimal(10, 2)
+  actualBalance  Decimal?     @db.Decimal(10, 2)
+  difference     Decimal?     @db.Decimal(10, 2)
+  status         String       @default("OPEN") // OPEN, CLOSED
+  register       CashRegister @relation(fields: [registerId], references: [id])
+  user           User         @relation(fields: [userId], references: [id])
+}
+
+model Promotion {
+  id             String    @id @default(uuid())
+  tenantId       String
+  code           String?
+  name           String
+  type           String    // "PERCENTAGE", "FIXED_AMOUNT", "BUY_X_GET_Y"
+  value          Decimal   @db.Decimal(10, 2)
+  minOrderAmount Decimal?  @db.Decimal(10, 2)
+  isActive       Boolean   @default(true)
+  startDate      DateTime?
+  endDate        DateTime?
+  tenant         Tenant    @relation(fields: [tenantId], references: [id])
+  createdAt      DateTime  @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  tenantId  String
+  userId    String?
+  title     String
+  message   String
+  type      String   // "STOCK_LOW", "SALE_COMPLETE", "PURCHASE_RECEIVED", "SUBSCRIPTION_WARNING"
+  channel   String   @default("IN_APP") // IN_APP, WHATSAPP, EMAIL
+  isRead    Boolean  @default(false)
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model WhatsAppConversation {
+  id             String            @id @default(uuid())
+  tenantId       String
+  customerPhone  String
+  customerName   String?
+  status         String            @default("OPEN") // OPEN, RESOLVED
+  assignedUserId String?
+  tenant         Tenant            @relation(fields: [tenantId], references: [id])
+  assignedUser   User?             @relation(fields: [assignedUserId], references: [id])
+  messages       WhatsAppMessage[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+}
+
+model WhatsAppMessage {
+  id             String               @id @default(uuid())
+  conversationId String
+  sender         String               // "CUSTOMER", "AGENT", "BOT"
+  body           String
+  conversation   WhatsAppConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime             @default(now())
+}
+
+model Subscription {
+  id                 String   @id @default(uuid())
+  tenantId           String   @unique
+  plan               String   @default("PRO") // "BASIC", "PRO", "ENTERPRISE"
+  status             String   @default("ACTIVE") // ACTIVE, EXPIRED, CANCELLED
+  currentPeriodStart DateTime @default(now())
+  currentPeriodEnd   DateTime
+  tenant             Tenant   @relation(fields: [tenantId], references: [id])
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  tenantId  String
+  userId    String
+  action    String
+  resource  String
+  resourceId String?
+  metadata  Json?
+  ipAddress String?
+  timestamp DateTime @default(now())
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+}

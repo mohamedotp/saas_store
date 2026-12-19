@@ -1,0 +1,85 @@
+import { NextResponse } from 'next/server';
+import { getAuthenticatedUser, checkPermission, getTenantId } from '@/lib/auth-utils';
+import prisma from '@/lib/db';
+import { z } from 'zod';
+
+const createBrandSchema = z.object({
+  name: z.string().min(2).max(100),
+});
+
+export async function GET() {
+  try {
+    const user = await getAuthenticatedUser();
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } },
+        { status: 401 }
+      );
+    }
+
+    const tenantId = getTenantId(user);
+    const brands = await prisma.brand.findMany({
+      where: { tenantId },
+      include: {
+        _count: {
+          select: { products: true },
+        },
+      },
+      orderBy: { name: 'asc' },
+    });
+
+    return NextResponse.json({ success: true, data: brands });
+  } catch (err) {
+    console.error('Brands GET error:', err);
+    return NextResponse.json(
+      { success: false, error: { code: 'SERVER_ERROR', message: err.message } },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request) {
+  try {
+    const user = await getAuthenticatedUser();
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: { code: 'UNAUTHORIZED', message: 'Not authenticated' } },
+        { status: 401 }
+      );
+    }
+
+    if (!checkPermission(user, 'CREATE', 'products')) {
+      return NextResponse.json(
+        { success: false, error: { code: 'FORBIDDEN', message: 'No permission to manage brands.' } },
+        { status: 403 }
+      );
+    }
+
+    const body = await request.json();
+    const validation = createBrandSchema.safeParse(body);
+    if (!validation.success) {
+      return NextResponse.json(
+        { success: false, error: { code: 'VALIDATION_ERROR', message: validation.error.message } },
+        { status: 400 }
+      );
+    }
+
+    const tenantId = getTenantId(user);
+    const { name } = validation.data;
+
+    const brand = await prisma.brand.create({
+      data: {
+        name,
+        tenantId,
+      },
+    });
+
+    return NextResponse.json({ success: true, data: brand }, { status: 201 });
+  } catch (err) {
+    console.error('Brands POST error:', err);
+    return NextResponse.json(
+      { success: false, error: { code: 'SERVER_ERROR', message: err.message } },
+      { status: 500 }
+    );
+  }
+}

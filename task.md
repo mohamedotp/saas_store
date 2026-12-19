@@ -1,0 +1,93 @@
+# SaaS Store Development Checklist
+
+- `[x]` **Phase 1: Architecture, Database Schema & Authentication**
+  - `[x]` Initialize Next.js project in Javascript
+  - `[x]` Install and configure Prisma ORM (v6.4.0)
+  - `[x]` Initialize Supabase project & configure environment keys
+  - `[x]` Design database schema and deploy DDL migrations to PostgreSQL on Supabase
+  - `[x]` Build server-side & client-side Supabase client helpers
+  - `[x]` Implement Next.js Auth Middleware for route guarding
+  - `[x]` Create API route handlers for Signup, Login, and Logout
+- `[x]` **Phase 2: Multi-Tenancy & RBAC Permissions**
+  - `[x]` Set up custom user-context provider and auth hook
+  - `[x]` Implement centralized tenant authorization utility
+  - `[x]` Create API endpoints to manage users, roles, and permissions
+  - `[x]` Build UI interfaces for employee management and role permissions
+- `[x]` **Phase 3: Products & Category Model**
+  - `[x]` Build Product creation & management APIs
+  - `[x]` Implement Clothing specific variants logic (Size, Color, Gender, Material, Season)
+  - `[x]` Implement Home-Furnishing specific variants logic (Dimensions, Weights, Units)
+  - `[x]` Build Product Catalog and Brand/Category UI pages
+- `[x]` **Phase 4: Inventory Management**
+  - `[x]` Create branch inventory models & trackers
+  - `[x]` Implement auditable stock movements (adjustments, transfers, logs)
+- `[x]` **Phase 5: Purchases & Suppliers**
+  - `[x]` Supplier management & purchase invoice tracking
+  - `[x]` Automatic inventory stock increments on purchase receipt
+- `[x]` **Phase 6: POS System & Cash Register Sessions**
+  - `[x]` Cash register opening & closing shift sessions
+  - `[x]` High-speed POS checkout with barcode scanner support
+  - `[x]` Automatic inventory stock deduction on sale completion
+- `[x]` **Phase 7: Customers & Returns**
+  - `[x]` Customer profiles, order histories & total spending analytics
+  - `[x]` Sales returns & stock inventory restoration engine
+- `[x]` **Phase 8: Expenses & Registers**
+  - `[x]` Expense categories, operational cost logging & P&L impact
+- `[x]` **Phase 9: Dashboard Reports & Charts**
+  - `[x]` Executive Analytics Engine (Revenue, COGS, Expenses, Net Profit)
+  - `[x]` P&L Financial Reports & visual trend charts
+- `[x]` **Phase 10: WhatsApp Cloud API Integration**
+  - `[x]` Automated WhatsApp receipts & low-stock owner notifications
+- `[x]` **Phase 11: AI Store Analytics Assistant**
+  - `[x]` AI Assistant API & interactive natural language Q&A interface
+- `[x]` **Phase 12: Billing Plans & Feature Flags**
+  - `[x]` SaaS subscription tiers, plan upgrades & tenant feature limiters
+- `[x]` **Phase 13: Platform Super Admin Control Room**
+  - `[x]` Super Admin Tenant overview & account suspension/activation controls
+- `[x]` **Phase 14: Testing & Security Audits**
+  - `[x]` End-to-end build verification & strict RBAC route guarding audits
+- `[x]` **Phase 15: Production Docker Config & Deployment**
+  - `[x]` Multi-stage Dockerfile setup & production build verification
+
+## Enterprise Retail SaaS Upgrade Phases (v2.0 Architecture)
+- `[x]` **Phase 16: Real Accounting Engine (Cash Flow, A/R Receivables & A/P Payables)**
+  - `[x]` Cash Flow statement calculations (Opening Cash, Sales, Receivables, Expenses, Supplier Payments, Closing Cash)
+  - `[x]` Accounts Receivable (A/R) tracking for customer credit & deferred invoices
+  - `[x]` Accounts Payable (A/P) tracking for supplier credit & pending bill payables
+- `[x]` **Phase 17: Tenant-Scoped Barcode Uniqueness & Extended Variant Models**
+  - `[x]` Update database schema for `(tenantId, barcode)` uniqueness
+  - `[x]` Extend variant modeling to support Patterns, Fabrics, Seasons & Brands
+- `[x]` **Phase 18: Advanced Partial Returns & Supplier Purchase Returns**
+  - `[x]` Item-level Partial Sales Returns with Refund Methods (Cash, Card, Store Credit)
+  - `[x]` Supplier Purchase Returns with stock deduction & A/P supplier balance reduction
+- `[x]` **Phase 19: Multi-Stage Inventory Transfer Workflow**
+  - `[x]` Branch transfer workflow: `TRANSFER_REQUEST` -> `APPROVED` -> `IN_TRANSIT` -> `RECEIVED`
+- `[x]` **Phase 20: Promotions, Dynamic Discounts & Customer Loyalty Points**
+  - `[x]` Promotions & Discounts engine (Percentage, Fixed Amount, Buy-X-Get-Y)
+  - `[x]` Customer Loyalty Points program (Earn points per EGP spent -> Redeem for store credit)
+- `[x]` **Phase 21: Event-Based Architecture & Notifications Service**
+  - `[x]` Centralized Event Bus (`SALE_COMPLETED`, `PURCHASE_RECEIVED`, `STOCK_LOW`, `PAYMENT_RECEIVED`)
+  - `[x]` Multi-channel Notification Dispatcher (In-App, WhatsApp, Email)
+- `[x]` **Phase 22: WhatsApp Live Inbox & Conversations Hub**
+  - `[x]` WhatsApp Conversations dashboard with customer chat threads, templates & employee assignments
+- `[x]` **Phase 23: AI Tool Calling & Deterministic Database Agent**
+  - `[x]` Implement Tool Calling dispatcher (`getTopSellingProducts`, `searchInventory`, `getCashFlowSummary`, `getCustomerBalance`)
+- `[x]` **Phase 24: Super Admin Enterprise SaaS Metrics (MRR, ARR, Churn, Usage)**
+  - `[x]` Track MRR, ARR, Churn, Active/Trial/Expired Tenants, Storage & API Usage
+- `[x]` **Phase 25: Metered Usage-Based Subscriptions & Limit Enforcer Middleware**
+  - `[x]` Metered usage limits (Branches, Users, Products, WhatsApp messages, AI requests) with 80% warnings & 100% blocks
+- `[x]` **Phase 26: Strict Database Transaction Audit & End-to-End Build Verification**
+  - `[x]` Audit all multi-step mutations for strict `prisma.$transaction` rollback isolation
+
+## Phase 27 — Production Hardening & Financial Security Audits
+- `[/]` **Phase 27: Production Hardening & Security/Financial Audits**
+  - `[ ]` Multi-tenant penetration tests (Verify Tenant A cannot access Tenant B resources by ID)
+  - `[ ]` Branch isolation & cashier data scoping tests
+  - `[ ]` Atomic stock updates & concurrency race-condition prevention (prevent negative stock)
+  - `[ ]` Transaction rollback verification across POS sales, purchases, and returns
+  - `[ ]` Financial reconciliation & P&L mathematical accuracy tests
+  - `[ ]` Server-enforced AI tenant context isolation
+  - `[ ]` Server-enforced subscription plan limiters on all mutations
+  - `[ ]` Webhook security & Rate Limiting
+  - `[ ]` E2E production build & health checks audit
+
